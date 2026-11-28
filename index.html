@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173a63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="rt-PA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>rt-PA 適応チェック</title>
+<style>
+/* VOICE: clinical, calm, fast — a bedside form, not a poster
+   IDEA: the printed 適正治療指針 checklist turned into a one-thumb tap sheet
+   PICTURE: the live verdict bar on top + the checklist itself
+   COLOUR and TYPE: white ground, deep ink-blue, red = 禁忌, amber = 慎重, green = clear; Noto Sans JP
+   LAYOUT: single column, sticky verdict, sections stacked, timer/dose first */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f141a);--card:light-dark(#f4f6f9,#171e27);--ink:light-dark(#14202e,#e8edf3);--sub:light-dark(#5a6778,#9aa7b6);
+--line:light-dark(#dde3ea,#2a3542);--blue:light-dark(#173a63,#9cc3ee);
+--red:light-dark(#c8262f,#ff6b6f);--redbg:light-dark(#fdeaea,#3a1a1d);
+--amb:light-dark(#a86400,#ffc25a);--ambbg:light-dark(#fff3dc,#3a2c12);
+--grn:light-dark(#137a4b,#5fd69c);--grnbg:light-dark(#e3f5ec,#123024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:720px;margin:0 auto;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+h1{font-size:22px;line-height:1.2;margin:18px 0 4px;font-weight:900;color:var(--blue)}
+.lead{color:var(--sub);font-size:13px;margin:0 0 12px}
+.verdict{position:sticky;top:0;z-index:5;margin:0 -14px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+.vbox{border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;background:var(--card);transition:background .2s}
+.vbox b{font-size:18px;line-height:1.25;display:block}
+.vbox span{font-size:13px;color:var(--sub)}
+.vbox .n{margin-left:auto;text-align:right;font-size:13px;white-space:nowrap}
+.vbox.red{background:var(--redbg)}.vbox.red b{color:var(--red)}
+.vbox.amb{background:var(--ambbg)}.vbox.amb b{color:var(--amb)}
+.vbox.grn{background:var(--grnbg)}.vbox.grn b{color:var(--grn)}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:14px 0}
+@media(max-width:520px){.tools{grid-template-columns:minmax(0,1fr)}}
+.tool{background:var(--card);border-radius:12px;padding:12px 14px}
+.tool label{font-size:13px;color:var(--sub);display:block}
+.tool input{font:inherit;font-size:18px;width:100%;padding:8px 10px;margin:4px 0 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.tool input:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.big{font-size:28px;font-weight:900;line-height:1.1;white-space:nowrap}
+.tool .k{font-size:13px;color:var(--sub)}
+.tool .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
+.tool .row b{white-space:nowrap}
+.over{color:var(--red)}
+h2{font-size:17px;margin:22px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2 .tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;color:#fff}
+.t-red{background:var(--red)}.t-amb{background:var(--amb)}
+:root:not([data-theme=light]) .t-amb{color:light-dark(#fff,#1d1400)}
+.note{font-size:13px;color:var(--sub);margin:0 0 6px}
+h3{font-size:14px;color:var(--blue);margin:14px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.allno{font:inherit;font-size:12px;border:1px solid var(--line);background:none;color:var(--sub);border-radius:20px;padding:4px 10px;min-height:32px;cursor:pointer}
+.item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .tx{flex:1;font-size:15px;line-height:1.4}
+.item .tx small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
+.seg{display:flex;flex:none;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;font-weight:700;width:54px;min-height:44px;border:0;background:var(--bg);color:var(--sub);cursor:pointer}
+.seg button+button{border-left:1.5px solid var(--line)}
+.item[data-v=no] .b-no{background:var(--grnbg);color:var(--grn)}
+.item.c[data-v=yes] .b-yes{background:var(--red);color:#fff}
+.item.w[data-v=yes] .b-yes{background:var(--amb);color:#fff}
+.item[data-v=yes] .tx{font-weight:700}
+.foot{margin-top:26px;font-size:12.5px;color:var(--sub);line-height:1.6}
+.foot a{color:var(--blue)}
+.reset{font:inherit;font-weight:700;width:100%;min-height:48px;margin-top:20px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>rt-PA 静注療法 適応チェック</h1>
+<p class="lead">適正治療指針 第三版（2019）＋2023年9月追補に準拠。各項目を「なし／あり」でタップ。入力は保存されません。</p>
+
+<div class="verdict"><div class="vbox" id="vbox"><div><b id="vt">未確認</b><span id="vs">全項目を確認してください</span></div><div class="n" id="vn"></div></div><div class="prog"><i id="pg"></i></div></div>
+
+<div class="tools">
+ <div class="tool">
+  <label for="t0">発症（最終健常確認）時刻</label>
+  <input id="t0" type="time">
+  <div class="k">経過時間</div><div class="big" id="el">—</div>
+  <div class="row"><span>4.5時間の期限</span><b id="dl">—</b></div>
+  <div class="row"><span>残り</span><b id="rm">—</b></div>
+ </div>
+ <div class="tool">
+  <label for="wt">体重（kg）</label>
+  <input id="wt" type="number" inputmode="decimal" min="1" max="250" step="0.1" placeholder="例 60">
+  <div class="k">総投与量（0.6 mg/kg、上限60 mg）</div><div class="big" id="ds">—</div>
+  <div class="row"><span>ボーラス10%（1〜2分）</span><b id="bo">—</b></div>
+  <div class="row"><span>残り90%（1時間持続）</span><b id="mt">—</b></div>
+  <div class="row"><span>国際単位</span><b id="iu">—</b></div>
+ </div>
+</div>
+<p class="note">発症時刻不明でも、MRIでDWI陽性かつFLAIRで明瞭な信号変化がない場合は考慮可（指針参照）。容量は溶解後60万IU/mL（0.58 mL/kg）で換算。</p>
+
+<div id="list"></div>
+
+<button class="reset" id="reset" type="button">すべてリセット（次の患者）</button>
+
+<div class="foot">
+<p>投与開始後24時間は血圧180/105 mmHg未満を維持。抗血栓薬は24時間以内は原則控える。</p>
+<p>出典：日本脳卒中学会「静注血栓溶解（rt-PA）療法 適正治療指針 第三版」（2019年3月）、同 2023年9月追補（抗アミロイドβ抗体薬の項）。本ツールは確認補助であり、最終判断は指針本文・施設プロトコル・添付文書に基づいて行ってください。</p>
+</div>
+</div>
+
+<script>
+{
+const C=[
+ ['既往歴',[
+  ['非外傷性頭蓋内出血'],
+  ['1ヶ月以内の脳梗塞','症状が短時間に消失している場合（TIA）を含まない'],
+  ['3ヶ月以内の重篤な頭部・脊髄の外傷あるいは手術'],
+  ['21日以内の消化管あるいは尿路出血'],
+  ['14日以内の大手術あるいは頭部以外の重篤な外傷'],
+  ['治療薬の過敏症']]],
+ ['臨床所見',[
+  ['くも膜下出血（疑）'],
+  ['急性大動脈解離の合併'],
+  ['出血の合併','頭蓋内・消化管・尿路・後腹膜・喀血'],
+  ['収縮期血圧 ≥185 mmHg','降圧療法後も持続'],
+  ['拡張期血圧 ≥110 mmHg','降圧療法後も持続'],
+  ['重篤な肝障害'],
+  ['急性膵炎'],
+  ['感染性心内膜炎（診断が確定した患者）']]],
+ ['血液所見',[
+  ['血糖異常（補正後も <50 または >400 mg/dL）','治療開始前に必ず血糖を測定'],
+  ['血小板数 ≤10万/mm³','肝硬変・血液疾患の既往がなければ結果確認前に開始可。判明時は速やかに中止'],
+  ['抗凝固療法中ないし凝固異常症で PT-INR >1.7','',],
+  ['aPTT延長（前値の1.5倍［目安 約40秒］超）'],
+  ['DOAC最終服用後4時間以内','ダビガトランでイダルシズマブ投与後に検討する場合は指針本文参照']]],
+ ['画像所見（CT/MR）',[
+  ['広汎な早期虚血性変化'],
+  ['圧排所見（正中構造偏位）']]]
+];
+const W=[
+ ['年齢',[['81歳以上']]],
+ ['既往歴',[
+  ['10日以内の生検・外傷'],
+  ['10日以内の分娩・流早産'],
+  ['1ヶ月以上経過した脳梗塞','特に糖尿病合併例'],
+  ['3ヶ月以内の心筋梗塞'],
+  ['蛋白製剤アレルギー']]],
+ ['神経症候',[
+  ['NIHSS 26以上'],
+  ['軽症'],
+  ['症候の急速な軽症化'],
+  ['痙攣','既往歴などからてんかんの可能性が高ければ適応外']]],
+ ['臨床所見',[
+  ['脳動脈瘤・頭蓋内腫瘍・脳動静脈奇形・もやもや病'],
+  ['胸部大動脈瘤'],
+  ['消化管潰瘍・憩室炎・大腸炎'],
+  ['活動性結核'],
+  ['糖尿病性出血性網膜症・出血性眼症'],
+  ['血栓溶解薬・抗血栓薬投与中','特に経口抗凝固薬。抗Xa薬・ダビガトラン服用者での有効性・安全性は未確立'],
+  ['抗アミロイドβ抗体薬（レカネマブ等）投与中','2023年追補：禁忌ではないが通常より慎重に判断'],
+  ['月経期間中'],
+  ['重篤な腎障害'],
+  ['コントロール不良の糖尿病'],
+  ['感染性心内膜炎']]]
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let id=0;
+const sec=(groups,cls)=>groups.map(([g,its])=>`<h3>${esc(g)}<button class="allno" type="button" data-g="${cls}${id}">未確認を「なし」</button></h3>`+
+ its.map(([t,s])=>`<div class="item ${cls}" data-v="" data-grp="${cls}${id}"><div class="tx">${esc(t)}${s?`<small>${esc(s)}</small>`:''}</div><div class="seg"><button type="button" class="b-no" data-a="no">なし</button><button type="button" class="b-yes" data-a="yes">あり</button></div></div>`).join('')+(id++,'')).join('');
+const L=document.getElementById('list');
+L.innerHTML=`<h2>適応外（禁忌）<span class="tag t-red">1項目でも該当→投与しない</span></h2>`+sec(C,'c')+
+ `<h2>慎重投与<span class="tag t-amb">該当→適応を慎重に検討</span></h2>`+sec(W,'w');
+const items=[...L.querySelectorAll('.item')];
+const $=i=>document.getElementById(i);
+function upd(){
+ const n=items.length,done=items.filter(e=>e.dataset.v).length;
+ const cy=items.filter(e=>e.classList.contains('c')&&e.dataset.v==='yes');
+ const wy=items.filter(e=>e.classList.contains('w')&&e.dataset.v==='yes');
+ const v=$('vbox');v.className='vbox';
+ const nm=a=>a.map(e=>e.querySelector('.tx').firstChild.textContent).join('、');
+ if(cy.length){v.classList.add('red');$('vt').textContent='適応外（禁忌）該当 '+cy.length+'項目';$('vs').textContent=nm(cy)}
+ else if(wy.length){v.classList.add('amb');$('vt').textContent='慎重投与 '+wy.length+'項目';$('vs').textContent=nm(wy)+(done<n?'／未確認 '+(n-done):'')}
+ else if(done===n){v.classList.add('grn');$('vt').textContent='禁忌・慎重投与 該当なし';$('vs').textContent='全'+n+'項目確認済み'}
+ else{$('vt').textContent='未確認 '+(n-done)+'項目';$('vs').textContent='現時点で該当なし'}
+ $('vn').textContent=done+' / '+n;$('pg').style.width=(done/n*100)+'%';
+}
+L.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.g){items.filter(i=>i.dataset.grp===b.dataset.g&&!i.dataset.v).forEach(i=>i.dataset.v='no');upd();return}
+ const it=b.closest('.item');it.dataset.v=it.dataset.v===b.dataset.a?'':b.dataset.a;upd();
+});
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+function dose(){
+ const w=parseFloat($('wt').value);
+ if(!(w>0)){['ds','bo','mt','iu'].forEach(k=>$(k).textContent='—');return}
+ const tot=Math.min(w*0.6,60),cap=w*0.6>60,iu=Math.min(w*34.8,3480),ml=iu/60;
+ $('ds').textContent=f1(tot)+' mg';$('ds').className='big'+(cap?' over':'');
+ $('bo').textContent=f1(tot*.1)+' mg（'+f1(ml*.1)+' mL）';
+ $('mt').textContent=f1(tot*.9)+' mg（'+f1(ml*.9)+' mL）';
+ $('iu').textContent=Math.round(iu)+'万IU（'+f1(ml)+' mL）'+(cap?' 上限':'');
+}
+const pad=n=>String(n).padStart(2,'0');
+function tick(){
+ const v=$('t0').value;if(!v){['el','dl','rm'].forEach(k=>$(k).textContent='—');return}
+ const [h,m]=v.split(':').map(Number),now=new Date(),t=new Date(now);t.setHours(h,m,0,0);
+ if(t>now)t.setDate(t.getDate()-1);
+ const e=Math.floor((now-t)/60000),r=270-e,d=new Date(t.getTime()+270*60000);
+ $('el').textContent=Math.floor(e/60)+'時間'+pad(e%60)+'分';
+ $('dl').textContent=pad(d.getHours())+':'+pad(d.getMinutes());
+ $('rm').textContent=r>0?Math.floor(r/60)+'時間'+pad(r%60)+'分':'超過 '+(-r)+'分';
+ $('rm').className=r<=30?'over':'';$('el').className='big'+(r<=0?' over':'');
+}
+$('wt').addEventListener('input',dose);$('t0').addEventListener('input',tick);
+const timer=setInterval(tick,15000);
+$('reset').addEventListener('click',()=>{items.forEach(i=>i.dataset.v='');$('wt').value='';$('t0').value='';dose();tick();upd();window.scrollTo(0,0)});
+upd();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+</body>
+</html>
